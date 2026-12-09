@@ -42,7 +42,7 @@ public class DamageSourceMixin {
         boolean hideMsg = causingEntity != null && causingEntity.isInvisible() && rules.get(HideInvisMsgs.HIDE_DEATH_CAUSE);
         if (hideMsg) {
             cir.setReturnValue(Component.empty()
-                    .append(victim.isInvisible() && rules.get(HideInvisMsgs.HIDE_DEATH_CAUSE) ? Component.literal("Obfuscated").withStyle(ChatFormatting.OBFUSCATED) : victim.getDisplayName())
+                    .append(HideInvisMsgs.hideinvismsgs$ObfuscateOrNormalDeaths(victim))
                     .append(Component.literal(" was Slain.")));
         }
     }

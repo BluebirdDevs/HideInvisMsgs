@@ -1,17 +1,18 @@
 package bluebird.hideinvismsgs;
 
-import com.mojang.brigadier.arguments.BoolArgumentType;
-import com.mojang.brigadier.arguments.StringArgumentType;
 import com.mojang.brigadier.suggestion.SuggestionProvider;
 import net.fabricmc.api.ModInitializer;
 import net.fabricmc.fabric.api.command.v2.CommandRegistrationCallback;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
 import net.fabricmc.fabric.api.gamerule.v1.GameRuleBuilder;
 import net.minecraft.ChatFormatting;
+import net.minecraft.commands.CommandPermissionLevels;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.commands.Commands;
-import net.minecraft.commands.SharedSuggestionProvider;
-import net.minecraft.commands.synchronization.SuggestionProviders;
+import net.minecraft.commands.arguments.BooleanArgument;
+import net.minecraft.commands.arguments.StringArgument;
+import net.minecraft.commands.suggestions.SuggestionContext;
+import net.minecraft.commands.suggestions.SuggestionProviders;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.ComponentUtils;
@@ -20,7 +21,6 @@ import net.minecraft.network.chat.MutableComponent;
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
-import net.minecraft.server.permissions.Permissions;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.player.Player;
@@ -69,18 +69,21 @@ public class HideInvisMsgs implements ModInitializer {
             .buildAndRegister(of("hide_weapon_info"));
 
     public static Map<Identifier, GameRule<?>> RULES = Map.of(OBFUSCATED_INVIS_DEATHS.getIdentifier(), OBFUSCATED_INVIS_DEATHS, OBFUSCATED_INVIS_KILLS.getIdentifier(), OBFUSCATED_INVIS_KILLS, SHOW_INVIS_TEAM_NAME.getIdentifier(), SHOW_INVIS_TEAM_NAME, OBFUSCATED_WEAPON_NAME.getIdentifier(), OBFUSCATED_WEAPON_NAME, OBFUSCATED_LEAVE_MSG.getIdentifier(), OBFUSCATED_LEAVE_MSG, HIDE_DEATH_CAUSE.getIdentifier(), HIDE_DEATH_CAUSE, HIDE_WEAPON_NAME.getIdentifier(), HIDE_WEAPON_NAME);
-    public static final SuggestionProvider<CommandSourceStack> OPTIONS = SuggestionProviders.register(of("options"), (c, p) -> SharedSuggestionProvider.suggest(RULES.keySet().stream().map(String::valueOf).map(str -> str.substring(str.indexOf(':') + 1)), p));
+    public static final SuggestionProvider<CommandSourceStack> OPTIONS = SuggestionProviders.serverOnly(
+            (server, context, builder) -> SuggestionContext.suggest(
+                    RULES.keySet().stream().map(String::valueOf).map(str -> str.substring(str.indexOf(':') + 1)), builder)
+            );
 
     public void onInitialize() {
         ServerTickEvents.START_SERVER_TICK.register(server -> minecraftServer = server);
 
         CommandRegistrationCallback.EVENT.register((dispatcher, registryAccess, environment) -> dispatcher.register(Commands.literal("hideinvismsgs")
-                .requires(commandSourceStack -> commandSourceStack.permissions().hasPermission(Permissions.COMMANDS_MODERATOR))
+                .requires(Commands.hasPermission(CommandPermissionLevels.LEVEL_MODERATORS))
                 .then(Commands.literal("preset")
-                        .then(Commands.argument("preset", StringArgumentType.string()).suggests(InvisPresets.OPTIONS).executes(HideInvisMsgsCommands::setPreset)))
+                        .then(Commands.argument("preset", StringArgument.string()).suggests(InvisPresets.OPTIONS).executes(HideInvisMsgsCommands::setPreset)))
                 .then(Commands.literal("rule")
-                        .then(Commands.argument("gamerule", StringArgumentType.word()).suggests(OPTIONS)
-                                .then(Commands.argument("value", BoolArgumentType.bool()).executes(HideInvisMsgsCommands::setValue))
+                        .then(Commands.argument("gamerule", StringArgument.string()).suggests(OPTIONS)
+                                .then(Commands.argument("value", BooleanArgument.bool()).executes(HideInvisMsgsCommands::setValue))
                                 .executes(HideInvisMsgsCommands::getValue)))
         ));
     }
